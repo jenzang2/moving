@@ -112,6 +112,13 @@
   .sel-table td { background: #f8fbff; }
   .sel-table tr.sel-cont td { border-top: 1px dashed #e6eaf0; }
   .sel-table tr.sel-cont td:first-child { border-top: none; }
+  .sel-table td.cur, .cv.cur { cursor: pointer; }
+  .sel-table td.cur:hover, .cv.cur:hover { color: #1a5fd0; text-decoration: underline; }
+  tr.flash > td, .citem.flash { animation: flashRow 1.3s ease; }
+  @keyframes flashRow {
+    0%, 100% { box-shadow: inset 0 0 0 0 rgba(255,193,7,0); }
+    25% { box-shadow: inset 0 0 0 3px rgba(255,193,7,.9); }
+  }
   .sel-count { color: #888; font-size: .85rem; margin-left: 4px; font-weight: normal; }
 
   /* ===== 폰: 카드형 보기 ===== */
@@ -503,6 +510,31 @@ function linkCell(l) {
     <button class="btn-small btn-gray" data-copy="${esc(l)}">복사</button>`;
 }
 
+function editBtn(it) {
+  return `<button class="btn-small btn-open" onclick="editFromSummary('${it.id}')" title="이 후보 수정">수정</button>`;
+}
+
+// 선택 요약에서 목록의 해당 후보로 이동
+function scrollToItem(id, block) {
+  const el = document.querySelector('#list [data-it="' + id + '"]');
+  if (!el) { alert('목록에서 이 후보를 찾지 못했어요. 필터를 확인해 주세요.'); return; }
+  el.scrollIntoView({ behavior: 'smooth', block: block || 'center' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1400);
+}
+
+// 요약에서 수정: 필터에 가려져 있으면 필터를 풀고 편집창으로 이동
+function editFromSummary(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) { alert('이 후보를 찾지 못했어요.'); return; }
+  const filtered = $('filterCat').value || $('filterStatus').value || $('filterPri').value !== '' || $('search').value.trim();
+  if (filtered) {
+    $('filterCat').value = ''; $('filterStatus').value = ''; $('filterPri').value = ''; $('search').value = '';
+  }
+  startEdit(id);
+  requestAnimationFrame(() => scrollToItem(id, 'center'));
+}
+
 function groupItems(list) {
   const map = new Map();
   list.forEach(it => { if (!map.has(it.name)) map.set(it.name, []); map.get(it.name).push(it); });
@@ -651,7 +683,7 @@ const EMPTY_ITEM = { vendor: '', price: 0, contact: '', link: '', memo: '', rent
 
 const COLS = 9;
 function editRow(no, it, buy) {
-  return `<tr class="editing">
+  return `<tr class="editing" data-it="${it.id || 'new'}">
     <td class="no">${no}</td>
     <td class="star"></td>
     <td><input id="eVendor" value="${esc(it.vendor)}" placeholder="업체·제품"></td>
@@ -677,7 +709,7 @@ function tableHTML(vis) {
       <tr class="ghead" draggable="true" title="드래그해서 순서 변경"><td colspan="${COLS}">${headHTML(name, list, g)}</td></tr>`;
     list.forEach((it, idx) => {
       if (it.id === editingId) { h += editRow(idx + 1, it, g.buy); return; }
-      h += `<tr class="${it.selected ? 'selected' : ''}">
+      h += `<tr class="${it.selected ? 'selected' : ''}" data-it="${it.id}">
         <td class="no">${idx + 1}</td>
         <td class="star">${it.selected ? '★' : ''}</td>
         <td class="vendor" title="${esc(it.vendor)}">${esc(it.vendor)}</td>
@@ -711,7 +743,7 @@ function editCard(no, it, buy) {
 }
 function itemCard(it, idx, g) {
   const extra = contactCell(it.contact) + linkCell(it.link);
-  return `<div class="citem ${it.selected ? 'selected' : ''}">
+  return `<div class="citem ${it.selected ? 'selected' : ''}" data-it="${it.id}">
     <div class="c1"><span class="cno">${idx + 1}</span>
       <span class="cstar">${it.selected ? '★' : ''}</span>
       <span class="cv" title="${esc(it.vendor)}">${esc(it.vendor)}</span>
@@ -823,23 +855,24 @@ function render() {
     selected.forEach(it => {
       if (it.name !== prev) { if (prev !== null) s += '</div>'; prev = it.name; s += `<div class="sel-grp"><div class="sel-name">${nameHTML(it)}</div>`; }
       s += `<div class="sel-c">
-        <div class="c1"><span class="cv">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span></div>
+        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span></div>
         ${it.memo ? `<div class="cmemo" style="margin-left:0">${esc(it.memo)}</div>` : ''}
-        <div class="c2"><div class="cextra">${contactCell(it.contact)}</div><div class="cbtns">${unselBtn(it)}</div></div></div>`;
+        <div class="c2"><div class="cextra">${contactCell(it.contact)}${linkCell(it.link)}</div><div class="cbtns">${editBtn(it)}${unselBtn(it)}</div></div></div>`;
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:16rem"><col style="width:var(--vw)"><col style="width:12rem"><col style="width:13.5rem"><col><col style="width:6.5rem"></colgroup>
-      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>연락처</th><th>비고</th><th></th></tr>`;
+    let s = `<table class="sel-table"><colgroup><col style="width:16rem"><col style="width:var(--vw)"><col style="width:11.5rem"><col style="width:10.5rem"><col style="width:8rem"><col><col style="width:10.5rem"></colgroup>
+      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
       const first = it.name !== prev; prev = it.name;
-      s += `<tr class="${first ? '' : 'sel-cont'}"><td>${first ? nameHTML(it) : ''}</td>
-        <td class="vendor" title="${esc(it.vendor)}">${esc(it.vendor)}</td>
+      s += `<tr class="${first ? '' : 'sel-cont'}"><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? nameHTML(it) : ''}</td>
+        <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
+        <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo">${esc(it.memo)}</td>
-        <td class="btns">${unselBtn(it)}</td></tr>`;
+        <td class="btns">${editBtn(it)}${unselBtn(it)}</td></tr>`;
     });
     $('selectedList').innerHTML = s + '</table>';
   }
@@ -857,6 +890,10 @@ function render() {
   });
   $('list').innerHTML = vis.length ? (cardMode ? cardsHTML(vis) : tableHTML(vis))
     : `<div class="empty">${items.length ? '조건에 맞는 항목이 없어요.' : '아직 후보가 없어요. 위에서 추가해보세요!'}</div>`;
+  if (editingId) {
+    const er = document.querySelector('#list [data-it="' + editingId + '"]');
+    if (er) er.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => startAdd(b.dataset.add));
   document.querySelectorAll('[data-multi]').forEach(cb => cb.onchange = () => toggleMulti(cb.dataset.multi, cb.checked));
