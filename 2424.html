@@ -39,11 +39,11 @@
   .stat.plus .value { color: #27ae60; }
   .stat.minus .value { color: #e74c3c; }
   .stat.card .value { color: #8e44ad; }
-  .pay-tag { display: inline-block; font-size: .78rem; padding: 1px 6px; border-radius: 8px; margin-left: 5px; white-space: nowrap; vertical-align: middle; background: #edf1f5; color: #556; }
+  .pay-tag { display: inline-block; font-size: .74rem; padding: 1px 5px; border-radius: 8px; white-space: nowrap; vertical-align: middle; background: #edf1f5; color: #556; }
   .pay-tag.pay-현금 { background: #eaf6ee; color: #1e8449; }
   .pay-tag.pay-카드 { background: #f2ecf8; color: #7d3c98; }
   .pay-tag.pay-기타 { background: #f0f1f3; color: #6b7280; }
-  .pwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.25; }
+  .pwrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .pwrap .pay-tag { margin-left: 0; }
   .payrow { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
   .payrow select { width: auto; padding: 3px 5px; font-size: .85rem; }
@@ -99,7 +99,14 @@
   th { font-size: .85rem; color: #777; font-weight: normal; background: #fafbfc; white-space: nowrap; }
   td { border-top: 1px solid #eee; }
   td.price, th.price { text-align: right; white-space: nowrap; }
-  td.memo { white-space: pre-wrap; color: #444; }
+  td.memo { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 0; color: #444; }
+  .detail-wrap { position: fixed; inset: 0; background: rgba(20,26,34,.45); display: flex; align-items: center; justify-content: center; z-index: 40; padding: 20px; }
+  .detail-box { background: #fff; border-radius: 12px; max-width: 520px; width: 100%; padding: 18px 20px; box-shadow: 0 12px 40px rgba(0,0,0,.28); max-height: 80vh; overflow: auto; }
+  .detail-box h3 { margin: 0 0 12px; font-size: 1.15rem; }
+  .detail-box table { width: 100%; border-collapse: collapse; }
+  .detail-box th { text-align: left; color: #777; font-weight: normal; font-size: .9rem; padding: 5px 8px 5px 0; width: 5.5rem; vertical-align: top; white-space: nowrap; }
+  .detail-box td { padding: 5px 0; font-size: 1rem; word-break: break-word; }
+  .detail-box .dclose { margin-top: 14px; text-align: right; }
   td.btns, td.nowrap { white-space: nowrap; }
   td.btns { text-align: right; }
   td.vendor { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -534,7 +541,7 @@ function payLabel(it) {
   const p = it.pay || '현금';
   if (p !== '카드') return p;
   const n = Number(it.inst) || 0;
-  return '카드 ' + (n > 0 ? n + '개월' : '일시불') + (it.noint ? ' 무이자' : '');
+  return '카드 ' + (n > 0 ? n + '개월' : '일시불') + (it.noint ? '·무이자' : '');
 }
 function payChip(it) {
   return `<span class="pay-tag pay-${it.pay || '현금'}">${payLabel(it)}</span>`;
@@ -548,6 +555,33 @@ function onPaySel(sel) {
   const box = sel.parentNode.querySelector('.paycard');
   if (box) box.style.display = sel.value === '카드' ? '' : 'none';
 }
+function rowDetail(e, id) {
+  const t = e.target;
+  if (t && t.closest && t.closest('button, a, input, select, label')) return;
+  openDetail(id);
+}
+function openDetail(id) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  const rows = [
+    ['항목', esc(it.name)],
+    ['구분', esc(it.cat)],
+    ['우선순위', PRI[it.pri] ? PRI[it.pri].label : '미지정'],
+    ['업체·제품', esc(it.vendor)],
+    ['금액', (isRent(it) ? '월 ' : '') + won(it.price)],
+    ['결제', esc(payLabel(it))],
+    ['연락처', it.contact ? esc(it.contact) : '-'],
+    ['링크', it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>` : '-'],
+    ['비고', it.memo ? esc(it.memo).replace(/\r?\n/g, '<br>') : '-']
+  ];
+  $('detailBox').innerHTML = `<h3>${esc(it.name)} · ${esc(it.vendor)}</h3>
+    <table>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>
+    <div class="dclose"><button class="btn-gray" onclick="closeDetail()">닫기</button></div>`;
+  $('detailWrap').style.display = 'flex';
+}
+function closeDetail() { const w = $('detailWrap'); if (w) w.style.display = 'none'; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDetail(); });
+
 function editBtn(it) {
   return `<button class="btn-small btn-open" onclick="editFromSummary('${it.id}')" title="이 후보 수정">수정</button>`;
 }
@@ -709,7 +743,7 @@ function headHTML(name, list, g) {
     </div></div>`;
 }
 function priceCell(it, g) {
-  return `<span class="pwrap"><span>${isMinOf(it, g) ? '<span class="cheap">최저</span>' : ''}${priceText(it)}</span>${payChip(it)}</span>`;
+  return (isMinOf(it, g) ? '<span class="cheap">최저</span>' : '') + priceText(it);
 }
 function rentBox(it) {
   return `<input type="checkbox" class="rent-cb" data-rent="${it.id}" ${it.rental ? 'checked' : ''} title="렌탈이면 체크 (금액은 월 금액)">`;
@@ -731,11 +765,11 @@ const EMPTY_ITEM = { vendor: '', price: 0, contact: '', link: '', memo: '', rent
 const COLS = 9;
 function editRow(no, it, buy) {
   return `<tr class="editing" data-it="${it.id || 'new'}">
-    <td class="no">${no}</td>
     <td class="star"></td>
     <td><input id="eVendor" value="${esc(it.vendor)}" placeholder="업체·제품"></td>
     <td class="rentc">${buy ? `<input type="checkbox" class="rent-cb" id="eRental" ${it.rental ? 'checked' : ''} title="렌탈이면 체크">` : ''}</td>
-    <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right">${payEditor(it)}</td>
+    <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right"></td>
+    <td>${payEditor(it)}</td>
     <td><input id="eContact" value="${esc(it.contact)}" placeholder="연락처" inputmode="tel"></td>
     <td><input id="eLink" value="${esc(it.link)}" placeholder="링크"></td>
     <td><input id="eMemo" value="${esc(it.memo)}" placeholder="비고"></td>
@@ -746,25 +780,25 @@ function editRow(no, it, buy) {
 }
 function tableHTML(vis) {
   let h = `<table class="qt"><colgroup>
-      <col style="width:2.4rem"><col style="width:1.3rem"><col style="width:var(--vw)"><col style="width:3.5rem">
-      <col style="width:11rem"><col style="width:12.5rem"><col style="width:8rem"><col><col style="width:12.5rem">
+      <col style="width:1.3rem"><col style="width:var(--vw)"><col style="width:3.5rem">
+      <col style="width:9.5rem"><col style="width:8rem"><col style="width:11rem"><col style="width:7.5rem"><col><col style="width:12.5rem">
     </colgroup>
-    <thead><tr><th class="no">후보</th><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
+    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
   vis.forEach(([name, list]) => {
     const g = groupInfo(list, name);
     h += `<tbody class="group" data-name="${esc(name)}">
       <tr class="ghead" draggable="true" title="드래그해서 순서 변경"><td colspan="${COLS}">${headHTML(name, list, g)}</td></tr>`;
     list.forEach((it, idx) => {
       if (it.id === editingId) { h += editRow(idx + 1, it, g.buy); return; }
-      h += `<tr class="${it.selected ? 'selected' : ''}" data-it="${it.id}">
-        <td class="no">${idx + 1}</td>
+      h += `<tr class="${it.selected ? 'selected' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
         <td class="star">${it.selected ? '★' : ''}</td>
         <td class="vendor" title="${esc(it.vendor)}">${esc(it.vendor)}</td>
         <td class="rentc ${g.buy && it.rental ? 'on' : ''}">${g.buy ? rentBox(it) : ''}</td>
         <td class="price">${priceCell(it, g)}</td>
+        <td class="nowrap">${payChip(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
-        <td class="memo">${esc(it.memo)}</td>
+        <td class="memo" title="${esc(it.memo)}">${esc(it.memo)}</td>
         <td class="btns">${rowBtns(it, g)}</td></tr>`;
     });
     h += g.adding ? editRow(list.length + 1, EMPTY_ITEM, g.buy)
@@ -790,12 +824,12 @@ function editCard(no, it, buy) {
 }
 function itemCard(it, idx, g) {
   const extra = contactCell(it.contact) + linkCell(it.link);
-  return `<div class="citem ${it.selected ? 'selected' : ''}" data-it="${it.id}">
-    <div class="c1"><span class="cno">${idx + 1}</span>
+  return `<div class="citem ${it.selected ? 'selected' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
+    <div class="c1">
       <span class="cstar">${it.selected ? '★' : ''}</span>
       <span class="cv" title="${esc(it.vendor)}">${esc(it.vendor)}</span>
       ${g.buy ? `<span class="crent">${rentChip(it)}</span>` : ''}
-      <span class="cp">${priceCell(it, g)}</span></div>
+      <span class="cp">${priceCell(it, g)}</span>${payChip(it)}</div>
     ${it.memo ? `<div class="cmemo">${esc(it.memo)}</div>` : ''}
     <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${rowBtns(it, g)}</div></div>
   </div>`;
@@ -898,7 +932,7 @@ function render() {
   const selCount = {};
   selected.forEach(i => selCount[i.name] = (selCount[i.name] || 0) + 1);
   const nameHTML = it => `${priTag(it.pri)}<span class="badge b-${esc(it.cat)}">${esc(it.cat)}</span>${esc(it.name)}${selCount[it.name] > 1 ? `<span class="sel-count">${selCount[it.name]}개</span>` : ''}`;
-  const selPrice = it => `<span class="pwrap"><span>${isRent(it) ? '<span class="rent-tag">렌탈</span>' : ''}${priceText(it)}</span>${payChip(it)}</span>`;
+  const selPrice = it => (isRent(it) ? '<span class="rent-tag">렌탈</span>' : '') + priceText(it);
   const unselBtn = it => `<button class="btn-small btn-gray" onclick="unselect('${it.id}')">선택해제</button>`;
   if (!selected.length) {
     $('selectedList').innerHTML = `<div class="sel-empty">아직 선택한 후보가 없어요. 아래 목록에서 '선택'을 눌러보세요.</div>`;
@@ -907,20 +941,21 @@ function render() {
     selected.forEach(it => {
       if (it.name !== prev) { if (prev !== null) s += '</div>'; prev = it.name; s += `<div class="sel-grp"><div class="sel-name">${nameHTML(it)}</div>`; }
       s += `<div class="sel-c">
-        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span></div>
+        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}</div>
         ${it.memo ? `<div class="cmemo" style="margin-left:0">${esc(it.memo)}</div>` : ''}
         <div class="c2"><div class="cextra">${contactCell(it.contact)}${linkCell(it.link)}</div><div class="cbtns">${editBtn(it)}${unselBtn(it)}</div></div></div>`;
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:16rem"><col style="width:var(--vw)"><col style="width:11.5rem"><col style="width:10.5rem"><col style="width:8rem"><col><col style="width:10.5rem"></colgroup>
-      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
+    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
+      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
       const first = it.name !== prev; prev = it.name;
       s += `<tr class="${first ? '' : 'sel-cont'}"><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? nameHTML(it) : ''}</td>
         <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
+        <td class="nowrap">${payChip(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo">${esc(it.memo)}</td>
@@ -1569,6 +1604,10 @@ renderSettle();
 </script>
 
 <!-- ===================== Firebase 연결 부분 ===================== -->
+<div class="detail-wrap" id="detailWrap" style="display:none" onclick="if(event.target===this)closeDetail()">
+  <div class="detail-box" id="detailBox"></div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
