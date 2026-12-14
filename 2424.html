@@ -16,7 +16,7 @@
   main { max-width: 1240px; margin: 0 auto; padding: 18px; }
   .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
   .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
-  .form-grid { display: grid; grid-template-columns: 7rem 10rem 10.5rem 9.5rem 11.5rem 13rem 1fr; gap: 8px; }
+  .form-grid { display: grid; grid-template-columns: 7rem 10rem 10.5rem 9.5rem 9.5rem 11rem 12rem 1fr; gap: 8px; }
   .form-grid label, .form-grid .flabel { font-size: .85rem; color: #666; display: block; margin-bottom: 3px; white-space: nowrap; }
   .form-grid .rent-opt { display: inline-flex; align-items: center; gap: 3px; margin: 0 0 0 6px; color: #1a5fd0; cursor: pointer; }
   input, select { width: 100%; padding: 7px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; font-family: inherit; }
@@ -38,6 +38,18 @@
   .stat.rent .value { color: #1a5fd0; }
   .stat.plus .value { color: #27ae60; }
   .stat.minus .value { color: #e74c3c; }
+  .stat.card .value { color: #8e44ad; }
+  .pay-tag { display: inline-block; font-size: .78rem; padding: 1px 6px; border-radius: 8px; margin-left: 5px; white-space: nowrap; vertical-align: middle; background: #edf1f5; color: #556; }
+  .pay-tag.pay-현금 { background: #eaf6ee; color: #1e8449; }
+  .pay-tag.pay-카드 { background: #f2ecf8; color: #7d3c98; }
+  .pay-tag.pay-기타 { background: #f0f1f3; color: #6b7280; }
+  .pwrap { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.25; }
+  .pwrap .pay-tag { margin-left: 0; }
+  .payrow { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+  .payrow select { width: auto; padding: 3px 5px; font-size: .85rem; }
+  .payrow .paycard { display: inline-flex; align-items: center; gap: 4px; }
+  .payrow .paycard input[type=text], .payrow .paycard input:not([type]) { width: 3.6rem; padding: 3px 5px; font-size: .85rem; text-align: right; }
+  .payrow .paycard label { display: inline-flex; align-items: center; gap: 2px; font-size: .8rem; color: #666; white-space: nowrap; }
   .stat.sp1 { background: #fdeeee; } .stat.sp1 .value { color: #c0392b; }
   .stat.sp2 { background: #fff5e6; } .stat.sp2 .value { color: #d68910; }
   .stat.sp3 { background: #f1f3f4; } .stat.sp3 .value { color: #7f8c8d; }
@@ -274,6 +286,10 @@
         <div><label>항목 *</label><input id="fName" list="nameList" placeholder="예: 줄눈"></div>
         <div><label>업체·제품 *</label><input id="fVendor" placeholder="예: A줄눈"></div>
         <div><div class="flabel">금액 (원)<label class="rent-opt" id="fRentWrap"><input type="checkbox" id="fRental"> 렌탈(월)</label></div><input id="fPrice" placeholder="600000"></div>
+        <div><label>결제</label>
+          <select id="fPay" onchange="onPaySel(this)"><option>현금</option><option>카드</option><option>기타</option></select>
+          <div class="paycard payrow" style="display:none"><input id="fInst" placeholder="개월" inputmode="numeric"><label><input type="checkbox" id="fNoint">무이자</label></div>
+        </div>
         <div><label>연락처</label><input id="fContact" placeholder="010-0000-0000" inputmode="tel"></div>
         <div><label>링크</label><input id="fLink" placeholder="https://..."></div>
         <div><label>비고</label><input id="fMemo" placeholder="예: 케라폭시, 욕실2+현관, AS 2년"></div>
@@ -475,7 +491,10 @@ function migrate(arr) {
       id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental,
       pri: [1, 2, 3].includes(p) ? p : 0,
       cat: i.cat || '기타', name: i.name || '', vendor: i.vendor || '', price: Number(i.price) || 0,
-      contact: formatPhone(contact), link: link || '', memo: i.memo || ''
+      contact: formatPhone(contact), link: link || '', memo: i.memo || '',
+      pay: PAYS.includes(i.pay) ? i.pay : '현금',
+      inst: Math.max(0, Math.min(60, Number(i.inst) || 0)),
+      noint: !!i.noint
     };
   });
 }
@@ -510,6 +529,25 @@ function linkCell(l) {
     <button class="btn-small btn-gray" data-copy="${esc(l)}">복사</button>`;
 }
 
+const PAYS = ['현금', '카드', '기타'];
+function payLabel(it) {
+  const p = it.pay || '현금';
+  if (p !== '카드') return p;
+  const n = Number(it.inst) || 0;
+  return '카드 ' + (n > 0 ? n + '개월' : '일시불') + (it.noint ? ' 무이자' : '');
+}
+function payChip(it) {
+  return `<span class="pay-tag pay-${it.pay || '현금'}">${payLabel(it)}</span>`;
+}
+function payEditor(it) {
+  const p = it.pay || '현금';
+  return `<div class="payrow"><select id="ePay" onchange="onPaySel(this)">${PAYS.map(x => `<option${x === p ? ' selected' : ''}>${x}</option>`).join('')}</select>
+    <span class="paycard" style="${p === '카드' ? '' : 'display:none'}"><input id="eInst" value="${Number(it.inst) || ''}" placeholder="개월" inputmode="numeric"><label><input type="checkbox" id="eNoint"${it.noint ? ' checked' : ''}>무이자</label></span></div>`;
+}
+function onPaySel(sel) {
+  const box = sel.parentNode.querySelector('.paycard');
+  if (box) box.style.display = sel.value === '카드' ? '' : 'none';
+}
 function editBtn(it) {
   return `<button class="btn-small btn-open" onclick="editFromSummary('${it.id}')" title="이 후보 수정">수정</button>`;
 }
@@ -554,7 +592,10 @@ $('btnAdd').onclick = () => {
   const data = {
     cat: $('fCat').value, name: $('fName').value.trim(), vendor: $('fVendor').value.trim(),
     price: parsePrice($('fPrice').value), contact: formatPhone($('fContact').value.trim()),
-    link: normalizeLink($('fLink').value), memo: $('fMemo').value.trim()
+    link: normalizeLink($('fLink').value), memo: $('fMemo').value.trim(),
+    pay: $('fPay') ? $('fPay').value : '현금',
+    inst: $('fInst') ? (Number($('fInst').value.replace(/[^0-9]/g, '')) || 0) : 0,
+    noint: $('fNoint') ? $('fNoint').checked : false
   };
   if (!data.name || !data.vendor) { alert('항목이랑 업체·제품은 꼭 입력해주세요.'); return; }
   const existing = items.find(i => i.name === data.name);
@@ -563,6 +604,9 @@ $('btnAdd').onclick = () => {
   items.push({ id: newId(), selected: false, multi: isMulti(data.name), pri: priOf(data.name), ...data });
   ['fVendor','fPrice','fContact','fLink','fMemo'].forEach(id => $(id).value = '');
   $('fRental').checked = false;
+  if ($('fPay')) { $('fPay').value = '현금'; onPaySel($('fPay')); }
+  if ($('fInst')) $('fInst').value = '';
+  if ($('fNoint')) $('fNoint').checked = false;
   $('fVendor').focus();
   persist();
 };
@@ -578,7 +622,10 @@ function saveEdit() {
   const data = {
     vendor, price: parsePrice($('ePrice').value), contact: formatPhone($('eContact').value.trim()),
     link: normalizeLink($('eLink').value), memo: $('eMemo').value.trim(),
-    rental: $('eRental') ? $('eRental').checked : false
+    rental: $('eRental') ? $('eRental').checked : false,
+    pay: $('ePay') ? $('ePay').value : '현금',
+    inst: $('eInst') ? (Number($('eInst').value.replace(/[^0-9]/g, '')) || 0) : 0,
+    noint: $('eNoint') ? $('eNoint').checked : false
   };
   if (editingId === NEW_ID) {
     const group = items.filter(i => i.name === addingName);
@@ -662,7 +709,7 @@ function headHTML(name, list, g) {
     </div></div>`;
 }
 function priceCell(it, g) {
-  return (isMinOf(it, g) ? '<span class="cheap">최저</span>' : '') + priceText(it);
+  return `<span class="pwrap"><span>${isMinOf(it, g) ? '<span class="cheap">최저</span>' : ''}${priceText(it)}</span>${payChip(it)}</span>`;
 }
 function rentBox(it) {
   return `<input type="checkbox" class="rent-cb" data-rent="${it.id}" ${it.rental ? 'checked' : ''} title="렌탈이면 체크 (금액은 월 금액)">`;
@@ -688,7 +735,7 @@ function editRow(no, it, buy) {
     <td class="star"></td>
     <td><input id="eVendor" value="${esc(it.vendor)}" placeholder="업체·제품"></td>
     <td class="rentc">${buy ? `<input type="checkbox" class="rent-cb" id="eRental" ${it.rental ? 'checked' : ''} title="렌탈이면 체크">` : ''}</td>
-    <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right"></td>
+    <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right">${payEditor(it)}</td>
     <td><input id="eContact" value="${esc(it.contact)}" placeholder="연락처" inputmode="tel"></td>
     <td><input id="eLink" value="${esc(it.link)}" placeholder="링크"></td>
     <td><input id="eMemo" value="${esc(it.memo)}" placeholder="비고"></td>
@@ -832,8 +879,13 @@ function render() {
   const rentTotal = selected.filter(isRent).reduce((s, i) => s + i.price, 0);
   const byCat = {};
   oneTime.forEach(i => byCat[i.cat] = (byCat[i.cat] || 0) + i.price);
+  const paySum = { '현금': 0, '카드': 0, '기타': 0 };
+  oneTime.forEach(i => { const k = PAYS.includes(i.pay) ? i.pay : '현금'; paySum[k] += i.price; });
   const waitCount = [...groups.values()].filter(g => !g.some(i => i.selected)).length;
   let html = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
+  html += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
+  html += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
+  if (paySum['기타']) html += `<div class="stat"><div class="label">기타</div><div class="value">${won(paySum['기타'])}</div></div>`;
   [1, 2, 3].forEach(p => {
     const v = oneTime.filter(i => i.pri === p).reduce((s, i) => s + i.price, 0);
     if (v) html += `<div class="stat sp${p}"><div class="label">${PRI[p].short} ${PRI[p].label}</div><div class="value">${won(v)}</div></div>`;
@@ -846,7 +898,7 @@ function render() {
   const selCount = {};
   selected.forEach(i => selCount[i.name] = (selCount[i.name] || 0) + 1);
   const nameHTML = it => `${priTag(it.pri)}<span class="badge b-${esc(it.cat)}">${esc(it.cat)}</span>${esc(it.name)}${selCount[it.name] > 1 ? `<span class="sel-count">${selCount[it.name]}개</span>` : ''}`;
-  const selPrice = it => (isRent(it) ? '<span class="rent-tag">렌탈</span>' : '') + priceText(it);
+  const selPrice = it => `<span class="pwrap"><span>${isRent(it) ? '<span class="rent-tag">렌탈</span>' : ''}${priceText(it)}</span>${payChip(it)}</span>`;
   const unselBtn = it => `<button class="btn-small btn-gray" onclick="unselect('${it.id}')">선택해제</button>`;
   if (!selected.length) {
     $('selectedList').innerHTML = `<div class="sel-empty">아직 선택한 후보가 없어요. 아래 목록에서 '선택'을 눌러보세요.</div>`;
@@ -1469,9 +1521,9 @@ tabSettle.addEventListener('pointercancel', endSettleDrag);
 //  내보내기 / 백업 (견적 + 살 것 메모 + 잔금 정리)
 // ===================================================================
 $('btnCsv').onclick = () => {
-  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','연락처','링크','비고','선택']];
+  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','결제','할부(개월)','무이자','연락처','링크','비고','선택']];
   groupItems(items).forEach((list, name) => list.forEach((it, idx) =>
-    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : ''])));
+    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.pay || '현금', it.pay === '카드' ? (Number(it.inst) || 0) : '', it.pay === '카드' && it.noint ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : ''])));
   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   download('\uFEFF' + csv, '이사준비_견적비교.csv', 'text/csv;charset=utf-8');
 };
