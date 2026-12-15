@@ -32,6 +32,7 @@
   .btn-small { padding: 4px 8px; font-size: .85rem; }
   .actions { margin-top: 10px; display: flex; gap: 8px; }
   .summary { display: block; }
+  .summary.sum-flex { display: flex; gap: 10px; flex-wrap: wrap; }
   .sum-row { display: flex; gap: 10px; flex-wrap: wrap; }
   .sum-row + .sum-row { margin-top: 10px; }
   .stat { flex: 1; min-width: 10rem; background: #f8f9fb; border-radius: 8px; padding: 10px 12px; }
@@ -54,6 +55,48 @@
   .stat.paid .value { color: #27ae60; white-space: nowrap; }
   .stat.paid .paid-amt { display: block; font-size: .8rem; color: #1e8449; margin-top: 2px; }
   .stat.paid.on { background: #eaf6ee; }
+  /* ===== 요약: 총액 / 결제완료 / 분류 3상자 ===== */
+  .sum-cards { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .sum-box { flex: 1 1 14rem; min-width: 13rem; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
+  .sum-box.paidbox { background: #f4fbf7; border-color: #cfe9d9; }
+  .sum-head { padding: 9px 12px 7px; }
+  .sum-head .slabel { font-size: .85rem; color: #777; }
+  .sum-head .svalue { font-size: 1.34rem; font-weight: bold; margin-top: 2px; }
+  .sum-head .svalue.total-v { color: #2d7ff9; }
+  .sum-head .svalue.paid-v { color: #27ae60; }
+  .scnt { font-size: .76rem; color: #999; font-weight: normal; }
+  .sum-split { display: flex; border-top: 1px solid #e5e9ed; }
+  .sum-split > div { flex: 1; min-width: 0; padding: 6px 12px 8px; }
+  .sum-split > div + div { border-left: 1px solid #e8ecef; }
+  .sum-split .slabel { font-size: .8rem; color: #777; }
+  .sum-split .svalue { font-size: 1.02rem; font-weight: bold; white-space: nowrap; }
+  .sum-split .svalue.card-v { color: #8e44ad; }
+  .sum-split .svalue.rent-v { color: #1a5fd0; font-size: .95rem; }
+  .sum-cols { display: flex; flex-wrap: wrap; flex: 2 1 22rem; min-width: 13rem; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
+  .sum-cols.many { flex: 1 1 100%; }
+  .sum-col { flex: 1 1 5.4rem; min-width: 5.4rem; padding: 9px 10px; }
+  .sum-col + .sum-col { border-left: 1px solid #e8ecef; }
+  .sum-col .slabel { font-size: .82rem; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sum-col .svalue { font-size: 1rem; font-weight: bold; margin-top: 3px; white-space: nowrap; }
+  .sum-col.sp1 .slabel, .sum-col.sp1 .svalue { color: #c0392b; }
+  .sum-col.sp2 .slabel, .sum-col.sp2 .svalue { color: #d68910; }
+  .sum-col.sp3 .slabel, .sum-col.sp3 .svalue { color: #7f8c8d; }
+  .sum-note { font-size: .85rem; color: #777; margin-top: 8px; }
+  /* ===== 결제완료 배지: 항목 왼쪽, 두 줄 작은 글씨 ===== */
+  td.pflagc, th.pflagc { width: 2.4rem; padding: 0 3px; text-align: center; }
+  .pflag { display: inline-block; width: 1.8rem; padding: 1px 0; border-radius: 4px; font-size: 9px; line-height: 1.05; font-weight: bold; text-align: center; color: #ced3d9; cursor: pointer; }
+  .pflag span { display: block; white-space: nowrap; }
+  .pflag input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .pflag.on { color: #1e8449; background: #d9f0e3; }
+  .pflag:not(.on):hover { color: #8e959d; background: #eef1f4; }
+  .pflag.ro { cursor: default; }
+  .pflag.ro:not(.on):hover { color: #ced3d9; background: none; }
+  .qt tr.ispaid td { background: #eef8f2; }
+  .qt tr.ispaid.selected td { background: #e2f2e9; }
+  .qt tr.ispaid td.rentc.on { background: #d5ebde; }
+  .sel-table tr.ispaid td { background: #eef8f2; }
+  .citem.ispaid { background: #eef8f2; }
+  .citem.ispaid.selected { background: #e2f2e9; }
   .pwrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .pwrap .pay-tag { margin-left: 0; }
   .payrow { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
@@ -255,6 +298,11 @@
   @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 700px) {
     .stat.paid { min-width: 10rem; }
+    .sum-box, .sum-cols { flex: 1 1 100%; }
+    .sum-col { flex: 1 1 40%; }
+    .sum-head .svalue { font-size: 1.2rem; }
+    .sum-split > div { padding: 6px 9px 8px; }
+    .sum-split .svalue { font-size: .95rem; }
     header { row-gap: 8px; }
     header h1 { flex: 1 0 100%; }
     main { padding: 12px; }
@@ -318,7 +366,6 @@
     </div>
 
     <div class="card">
-      <h2>요약</h2>
       <div class="summary" id="summary"></div>
       <div class="sel-title">선택한 후보 (우선순위 순)</div>
       <div id="selectedList"></div>
@@ -786,6 +833,13 @@ function paidToggle(it) {
   return `<label class="paid-toggle ${it.paid ? 'on' : ''}" title="이 후보를 결제했으면 체크 (언제든 해제할 수 있어요)"><input type="checkbox" data-paid="${it.id}" ${it.paid ? 'checked' : ''}>결제완료</label>`;
 }
 function paidTag(it) { return it.paid ? '<span class="paid-tag">✓ 결제완료</span>' : ''; }
+// 항목 왼쪽에 두 줄로 붙는 결제완료 표시 (누르면 체크/해제, readOnly면 표시만)
+function paidFlag(it, interactive) {
+  const body = it.paid ? '결제<br>완료' : '결제';
+  const cb = interactive ? `<input type="checkbox" data-paid="${it.id}" ${it.paid ? 'checked' : ''}>` : '';
+  const tip = interactive ? '결제했으면 눌러서 표시 (한 번 더 누르면 해제)' : (it.paid ? '결제완료' : '미결제');
+  return `<label class="pflag${it.paid ? ' on' : ''}${interactive ? '' : ' ro'}" title="${tip}">${cb}<span>${body}</span></label>`;
+}
 function rowBtns(it, g) {
   const selLabel = g.multi ? (it.selected ? '☑ 선택됨' : '☐ 선택') : (it.selected ? '선택됨' : '선택');
   return `<button class="btn-small ${it.selected ? 'btn-primary' : 'btn-gray'}" onclick="toggleSelect('${it.id}')">${selLabel}</button>
@@ -798,11 +852,11 @@ const COLS = 10;
 function editRow(no, it, buy) {
   return `<tr class="editing" data-it="${it.id || 'new'}">
     <td class="star"></td>
+    <td class="pflagc"></td>
     <td><input id="eVendor" value="${esc(it.vendor)}" placeholder="업체·제품"></td>
     <td class="rentc">${buy ? `<input type="checkbox" class="rent-cb" id="eRental" ${it.rental ? 'checked' : ''} title="렌탈이면 체크">` : ''}</td>
     <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right"></td>
     <td>${payEditor(it)}</td>
-    <td class="paidc"></td>
     <td><input id="eContact" value="${esc(it.contact)}" placeholder="연락처" inputmode="tel"></td>
     <td><input id="eLink" value="${esc(it.link)}" placeholder="링크"></td>
     <td><input id="eMemo" value="${esc(it.memo)}" placeholder="비고"></td>
@@ -813,23 +867,23 @@ function editRow(no, it, buy) {
 }
 function tableHTML(vis) {
   let h = `<table class="qt"><colgroup>
-      <col style="width:1.2rem"><col style="width:var(--vw)"><col style="width:3rem">
-      <col style="width:9rem"><col style="width:9.2rem"><col style="width:5.8rem"><col style="width:9.5rem"><col style="width:7rem"><col><col style="width:12.5rem">
+      <col style="width:1.2rem"><col style="width:1.9rem"><col style="width:var(--vw)"><col style="width:3rem">
+      <col style="width:9rem"><col style="width:9.2rem"><col style="width:9.5rem"><col style="width:7rem"><col><col style="width:12.5rem">
     </colgroup>
-    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th class="paidc">결제완료</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
+    <thead><tr><th class="star" title="선택 표시"></th><th class="pflagc" title="결제완료"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
   vis.forEach(([name, list]) => {
     const g = groupInfo(list, name);
     h += `<tbody class="group" data-name="${esc(name)}">
       <tr class="ghead" draggable="true" title="드래그해서 순서 변경"><td colspan="${COLS}">${headHTML(name, list, g)}</td></tr>`;
     list.forEach((it, idx) => {
       if (it.id === editingId) { h += editRow(idx + 1, it, g.buy); return; }
-      h += `<tr class="${it.selected ? 'selected' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
+      h += `<tr class="${it.selected ? 'selected' : ''}${it.paid ? ' ispaid' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
         <td class="star">${it.selected ? '★' : ''}</td>
+        <td class="pflagc">${paidFlag(it, true)}</td>
         <td class="vendor" title="${esc(it.vendor)}">${esc(it.vendor)}</td>
         <td class="rentc ${g.buy && it.rental ? 'on' : ''}">${g.buy ? rentBox(it) : ''}</td>
         <td class="price">${priceCell(it, g)}</td>
         <td class="nowrap">${payChip(it)}</td>
-        <td class="paidc">${paidToggle(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo" title="${esc(it.memo)}">${esc(it.memo)}</td>
@@ -858,14 +912,15 @@ function editCard(no, it, buy) {
 }
 function itemCard(it, idx, g) {
   const extra = contactCell(it.contact) + linkCell(it.link);
-  return `<div class="citem ${it.selected ? 'selected' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
+  return `<div class="citem ${it.selected ? 'selected' : ''}${it.paid ? ' ispaid' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
     <div class="c1">
       <span class="cstar">${it.selected ? '★' : ''}</span>
+      ${paidFlag(it, true)}
       <span class="cv" title="${esc(it.vendor)}">${esc(it.vendor)}</span>
       ${g.buy ? `<span class="crent">${rentChip(it)}</span>` : ''}
       <span class="cp">${priceCell(it, g)}</span>${payChip(it)}</div>
     ${it.memo ? `<div class="cmemo">${esc(it.memo)}</div>` : ''}
-    <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${paidToggle(it)}${rowBtns(it, g)}</div></div>
+    <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${rowBtns(it, g)}</div></div>
   </div>`;
 }
 function cardsHTML(vis) {
@@ -953,22 +1008,30 @@ function render() {
   // 결제완료 현황 (선택한 후보 기준)
   const paidSel = selected.filter(i => i.paid);
   const paidSum = paidSel.filter(i => !isRent(i)).reduce((s, i) => s + i.price, 0);
-  // 1줄: 돈의 합계 / 2줄: 우선순위와 구분
-  let row1 = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
-  row1 += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
-  row1 += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
-  if (paySum['기타']) row1 += `<div class="stat"><div class="label">기타</div><div class="value">${won(paySum['기타'])}</div></div>`;
-  if (rentTotal) row1 += `<div class="stat rent"><div class="label">월 렌탈료 (총액에서 제외)</div><div class="value">월 ${won(rentTotal)}</div></div>`;
-  row1 += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건<span class="paid-amt">${won(paidSum)}</span></div></div>`;
-
-  let row2 = '';
+  // 결제완료 금액: 결제수단별 (렌탈 제외)
+  const paidPay = { '현금': 0, '카드': 0, '기타': 0 };
+  paidSel.filter(i => !isRent(i)).forEach(i => { const k = PAYS.includes(i.pay) ? i.pay : '현금'; paidPay[k] += i.price; });
+  // 분류 칸: 우선순위 → 구분 순서, '선택/전체' 항목 수와 금액
+  const gStat = [...groups.values()].map(list => ({ cat: list[0].cat, pri: list[0].pri, done: list.some(i => i.selected) }));
+  const cols = [];
   [1, 2, 3].forEach(p => {
-    const v = oneTime.filter(i => i.pri === p).reduce((s, i) => s + i.price, 0);
-    if (v) row2 += `<div class="stat sp${p}"><div class="label">${PRI[p].short} ${PRI[p].label}</div><div class="value">${won(v)}</div></div>`;
+    const gs = gStat.filter(g => g.pri === p);
+    if (!gs.length) return;
+    cols.push({ label: PRI[p].label, cls: 'sp' + p, amt: oneTime.filter(i => i.pri === p).reduce((s, i) => s + i.price, 0), sel: gs.filter(g => g.done).length, all: gs.length });
   });
-  CATS.forEach(c => { if (byCat[c]) row2 += `<div class="stat"><div class="label">${c}</div><div class="value">${won(byCat[c])}</div></div>`; });
-  row2 += `<div class="stat"><div class="label">미결정 항목</div><div class="value" style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개 / 총 ${groups.size}개</div></div>`;
-  $('summary').innerHTML = `<div class="sum-row">${row1}</div><div class="sum-row">${row2}</div>`;
+  CATS.forEach(c => {
+    const gs = gStat.filter(g => g.cat === c);
+    if (!gs.length) return;
+    cols.push({ label: c, cls: '', amt: byCat[c] || 0, sel: gs.filter(g => g.done).length, all: gs.length });
+  });
+  const splitCell = (label, val, cls) => `<div><div class="slabel">${label}</div><div class="svalue${cls ? ' ' + cls : ''}">${won(val)}</div></div>`;
+  const boxA = `<div class="sum-box"><div class="sum-head"><div class="slabel">총액</div><div class="svalue total-v">${won(total)}</div></div>
+    <div class="sum-split">${splitCell('현금', paySum['현금'])}${splitCell('카드', paySum['카드'], 'card-v')}${paySum['기타'] ? splitCell('기타', paySum['기타']) : ''}${rentTotal ? splitCell('월 렌탈', rentTotal, 'rent-v') : ''}</div></div>`;
+  const boxB = `<div class="sum-box paidbox"><div class="sum-head"><div class="slabel">결제완료 <span class="scnt">${paidSel.length}/${selected.length}</span></div><div class="svalue paid-v">${won(paidSum)}</div></div>
+    <div class="sum-split">${splitCell('현금', paidPay['현금'])}${splitCell('카드', paidPay['카드'], 'card-v')}${paidPay['기타'] ? splitCell('기타', paidPay['기타']) : ''}</div></div>`;
+  const boxC = `<div class="sum-cols${cols.length > 4 ? ' many' : ''}">${cols.map(c => `<div class="sum-col ${c.cls}"><div class="slabel">${c.label} <span class="scnt">${c.sel}/${c.all}</span></div><div class="svalue">${won(c.amt)}</div></div>`).join('')}</div>`;
+  $('summary').innerHTML = `<div class="sum-cards">${boxA}${boxB}${boxC}</div>
+    <div class="sum-note">미결정 항목 <b style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개</b> / 총 ${groups.size}개</div>`;
 
   const selCount = {};
   selected.forEach(i => selCount[i.name] = (selCount[i.name] || 0) + 1);
@@ -982,22 +1045,21 @@ function render() {
     selected.forEach(it => {
       if (it.name !== prev) { if (prev !== null) s += '</div>'; prev = it.name; s += `<div class="sel-grp"><div class="sel-name">${nameHTML(it)}</div>`; }
       s += `<div class="sel-c">
-        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}${paidTag(it)}</div>
+        <div class="c1">${paidFlag(it, false)}<span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}</div>
         ${it.memo ? `<div class="cmemo" style="margin-left:0">${esc(it.memo)}</div>` : ''}
         <div class="c2"><div class="cextra">${contactCell(it.contact)}${linkCell(it.link)}</div><div class="cbtns">${editBtn(it)}${unselBtn(it)}</div></div></div>`;
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:6rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
-      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th class="paidc">결제완료</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
+    let s = `<table class="sel-table"><colgroup><col style="width:1.9rem"><col style="width:9.5rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
+      <tr><th class="pflagc"></th><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
       const first = it.name !== prev; prev = it.name;
-      s += `<tr class="${first ? '' : 'sel-cont'}"><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? nameHTML(it) : ''}</td>
+      s += `<tr class="${first ? '' : 'sel-cont'}${it.paid ? ' ispaid' : ''}"><td class="pflagc">${paidFlag(it, false)}</td><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? esc(it.name) + (selCount[it.name] > 1 ? `<span class="sel-count">${selCount[it.name]}개</span>` : '') : ''}</td>
         <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
         <td class="nowrap">${payChip(it)}</td>
-        <td class="paidc">${paidTag(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo">${esc(it.memo)}</td>
@@ -1483,7 +1545,7 @@ function refreshCalc() {
   outBox += fl('합계', won(k.outflow), 'sub');
 
   const plus = k.left >= 0;
-  $('settleSummary').innerHTML = `<div class="summary">
+  $('settleSummary').innerHTML = `<div class="summary sum-flex">
       <div class="stat"><div class="label">들어오는 돈 (내 돈 + 대출)</div><div class="value">${won(k.inflow)}</div></div>
       <div class="stat"><div class="label">나가는 돈</div><div class="value">${won(k.outflow)}</div></div>
       <div class="stat ${plus ? 'plus' : 'minus'}"><div class="label">${plus ? '남는 돈' : '부족한 돈'}</div><div class="value">${won(Math.abs(k.left))}</div></div>
