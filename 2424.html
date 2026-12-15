@@ -43,6 +43,13 @@
   .pay-tag.pay-현금 { background: #eaf6ee; color: #1e8449; }
   .pay-tag.pay-카드 { background: #f2ecf8; color: #7d3c98; }
   .pay-tag.pay-기타 { background: #f0f1f3; color: #6b7280; }
+  .paid-tag { display: inline-block; font-size: .74rem; padding: 1px 6px; border-radius: 8px; white-space: nowrap; vertical-align: middle; background: #e3f6ea; color: #1e8449; font-weight: bold; }
+  .paid-toggle { display: inline-flex; align-items: center; gap: 3px; font-size: .74rem; padding: 2px 6px; border: 1px solid #d8dde3; border-radius: 10px; color: #888; background: #fff; cursor: pointer; white-space: nowrap; vertical-align: middle; }
+  .paid-toggle.on { border-color: #27ae60; color: #1e8449; background: #e3f6ea; font-weight: bold; }
+  .paid-toggle input { width: 14px; height: 14px; accent-color: #27ae60; }
+  td.paidc, th.paidc { text-align: center; white-space: nowrap; }
+  .stat.paid .value { color: #27ae60; white-space: nowrap; }
+  .stat.paid.on { background: #eaf6ee; }
   .pwrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .pwrap .pay-tag { margin-left: 0; }
   .payrow { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
@@ -243,6 +250,8 @@
 
   @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 700px) {
+    .stat.paid { min-width: 11.5rem; }
+    .stat.paid .value { font-size: 1.1rem; }
     header { row-gap: 8px; }
     header h1 { flex: 1 0 100%; }
     main { padding: 12px; }
@@ -421,7 +430,8 @@ document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
 applyView();
 
 // ---------- 화면 폭에 따라 표 / 카드 자동 전환 ----------
-const mq = window.matchMedia('(max-width: 980px)');
+// 표(10열)가 잘리지 않고 들어가는 폭부터 표로, 그보다 좁으면 카드형으로
+const mq = window.matchMedia('(max-width: 1080px)');
 let cardMode = mq.matches;
 const onMq = e => { cardMode = e.matches; render(); };
 if (mq.addEventListener) mq.addEventListener('change', onMq); else mq.addListener(onMq);
@@ -495,7 +505,7 @@ function migrate(arr) {
     if (link === undefined) { link = ''; if (/^https?:\/\//.test(contact)) { link = contact; contact = ''; } }
     const p = Number(i.pri);
     return {
-      id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental,
+      id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental, paid: !!i.paid,
       pri: [1, 2, 3].includes(p) ? p : 0,
       cat: i.cat || '기타', name: i.name || '', vendor: i.vendor || '', price: Number(i.price) || 0,
       contact: formatPhone(contact), link: link || '', memo: i.memo || '',
@@ -508,12 +518,19 @@ function migrate(arr) {
 let items = [];
 let editingId = null, addingName = null, dragName = null, pendingRemote = false, noDrag = false;
 
+// 기기별 임시 캐시: 새로고침 직후 서버 응답 전까지 마지막 화면을 보여주기 위한 것.
+// 서버(RTDB) 값이 도착하면 applyRemote가 항상 덮어쓴다.
+const ITEMS_CACHE = 'moving-items-cache';
+function cacheItems() { try { localStorage.setItem(ITEMS_CACHE, JSON.stringify(items)); } catch {} }
+
 window.applyRemote = data => {
   items = migrate(data);
+  cacheItems();
   if (editingId) { pendingRemote = true; return; }
   render();
 };
 function persist() {
+  cacheItems();
   render();
   if (window.cloudSave) window.cloudSave(items);
   else alert('아직 서버에 연결되지 않았어요. 잠시 후 다시 시도해 주세요.');
@@ -570,6 +587,7 @@ function openDetail(id) {
     ['업체·제품', esc(it.vendor)],
     ['금액', (isRent(it) ? '월 ' : '') + won(it.price)],
     ['결제', esc(payLabel(it))],
+    ['결제완료', it.paid ? '<b style="color:#1e8449">✓ 결제완료</b>' : '미결제'],
     ['연락처', it.contact ? esc(it.contact) : '-'],
     ['링크', it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>` : '-'],
     ['비고', it.memo ? esc(it.memo).replace(/\r?\n/g, '<br>') : '-']
@@ -635,7 +653,7 @@ $('btnAdd').onclick = () => {
   const existing = items.find(i => i.name === data.name);
   if (existing) data.cat = existing.cat;
   data.rental = data.cat === '구매' && $('fRental').checked;
-  items.push({ id: newId(), selected: false, multi: isMulti(data.name), pri: priOf(data.name), ...data });
+  items.push({ id: newId(), selected: false, paid: false, multi: isMulti(data.name), pri: priOf(data.name), ...data });
   ['fVendor','fPrice','fContact','fLink','fMemo'].forEach(id => $(id).value = '');
   $('fRental').checked = false;
   if ($('fPay')) { $('fPay').value = '현금'; onPaySel($('fPay')); }
@@ -665,7 +683,7 @@ function saveEdit() {
     const group = items.filter(i => i.name === addingName);
     if (!group.length) { alert('그 사이에 이 항목이 삭제됐어요.'); cancelEdit(); return; }
     const lastIdx = items.lastIndexOf(group[group.length - 1]);
-    items.splice(lastIdx + 1, 0, { id: newId(), selected: false, multi: isMulti(addingName), pri: priOf(addingName), cat: group[0].cat, name: addingName, ...data });
+    items.splice(lastIdx + 1, 0, { id: newId(), selected: false, paid: false, multi: isMulti(addingName), pri: priOf(addingName), cat: group[0].cat, name: addingName, ...data });
   } else {
     const it = items.find(i => i.id === editingId);
     if (!it) { alert('그 사이에 이 후보가 삭제됐어요.'); cancelEdit(); return; }
@@ -689,6 +707,12 @@ function toggleSelect(id) {
 }
 function unselect(id) { const it = items.find(i => i.id === id); if (it) { it.selected = false; persist(); } }
 function toggleRental(id, on) { const it = items.find(i => i.id === id); if (it) { it.rental = on; persist(); } }
+function togglePaid(id, on) {
+  const it = items.find(i => i.id === id);
+  if (!it) return;
+  it.paid = (on === undefined) ? !it.paid : !!on;
+  persist();
+}
 function setPri(name, p) {
   const list = items.filter(i => i.name === name); if (!list.length) return;
   const next = list[0].pri === p ? 0 : p;
@@ -754,6 +778,11 @@ function rentChip(it) {
 function rentEdit(it) {
   return `<label class="rent-chip ${it.rental ? 'on' : ''}"><input type="checkbox" id="eRental" ${it.rental ? 'checked' : ''} onchange="this.parentElement.classList.toggle('on', this.checked)">렌탈</label>`;
 }
+// 후보 한 건 단위 '결제완료' — 누를 때마다 체크/해제되고 items에 저장된다
+function paidToggle(it) {
+  return `<label class="paid-toggle ${it.paid ? 'on' : ''}" title="이 후보를 결제했으면 체크 (언제든 해제할 수 있어요)"><input type="checkbox" data-paid="${it.id}" ${it.paid ? 'checked' : ''}>결제완료</label>`;
+}
+function paidTag(it) { return it.paid ? '<span class="paid-tag">✓ 결제완료</span>' : ''; }
 function rowBtns(it, g) {
   const selLabel = g.multi ? (it.selected ? '☑ 선택됨' : '☐ 선택') : (it.selected ? '선택됨' : '선택');
   return `<button class="btn-small ${it.selected ? 'btn-primary' : 'btn-gray'}" onclick="toggleSelect('${it.id}')">${selLabel}</button>
@@ -762,7 +791,7 @@ function rowBtns(it, g) {
 }
 const EMPTY_ITEM = { vendor: '', price: 0, contact: '', link: '', memo: '', rental: false };
 
-const COLS = 9;
+const COLS = 10;
 function editRow(no, it, buy) {
   return `<tr class="editing" data-it="${it.id || 'new'}">
     <td class="star"></td>
@@ -770,6 +799,7 @@ function editRow(no, it, buy) {
     <td class="rentc">${buy ? `<input type="checkbox" class="rent-cb" id="eRental" ${it.rental ? 'checked' : ''} title="렌탈이면 체크">` : ''}</td>
     <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right"></td>
     <td>${payEditor(it)}</td>
+    <td class="paidc"></td>
     <td><input id="eContact" value="${esc(it.contact)}" placeholder="연락처" inputmode="tel"></td>
     <td><input id="eLink" value="${esc(it.link)}" placeholder="링크"></td>
     <td><input id="eMemo" value="${esc(it.memo)}" placeholder="비고"></td>
@@ -780,10 +810,10 @@ function editRow(no, it, buy) {
 }
 function tableHTML(vis) {
   let h = `<table class="qt"><colgroup>
-      <col style="width:1.3rem"><col style="width:var(--vw)"><col style="width:3.5rem">
-      <col style="width:9.5rem"><col style="width:8rem"><col style="width:11rem"><col style="width:7.5rem"><col><col style="width:12.5rem">
+      <col style="width:1.2rem"><col style="width:var(--vw)"><col style="width:3rem">
+      <col style="width:9rem"><col style="width:9.2rem"><col style="width:5.8rem"><col style="width:9.5rem"><col style="width:7rem"><col><col style="width:12.5rem">
     </colgroup>
-    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
+    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th class="paidc">결제완료</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
   vis.forEach(([name, list]) => {
     const g = groupInfo(list, name);
     h += `<tbody class="group" data-name="${esc(name)}">
@@ -796,6 +826,7 @@ function tableHTML(vis) {
         <td class="rentc ${g.buy && it.rental ? 'on' : ''}">${g.buy ? rentBox(it) : ''}</td>
         <td class="price">${priceCell(it, g)}</td>
         <td class="nowrap">${payChip(it)}</td>
+        <td class="paidc">${paidToggle(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo" title="${esc(it.memo)}">${esc(it.memo)}</td>
@@ -831,7 +862,7 @@ function itemCard(it, idx, g) {
       ${g.buy ? `<span class="crent">${rentChip(it)}</span>` : ''}
       <span class="cp">${priceCell(it, g)}</span>${payChip(it)}</div>
     ${it.memo ? `<div class="cmemo">${esc(it.memo)}</div>` : ''}
-    <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${rowBtns(it, g)}</div></div>
+    <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${paidToggle(it)}${rowBtns(it, g)}</div></div>
   </div>`;
 }
 function cardsHTML(vis) {
@@ -916,6 +947,9 @@ function render() {
   const paySum = { '현금': 0, '카드': 0, '기타': 0 };
   oneTime.forEach(i => { const k = PAYS.includes(i.pay) ? i.pay : '현금'; paySum[k] += i.price; });
   const waitCount = [...groups.values()].filter(g => !g.some(i => i.selected)).length;
+  // 결제완료 현황 (선택한 후보 기준)
+  const paidSel = selected.filter(i => i.paid);
+  const paidSum = paidSel.filter(i => !isRent(i)).reduce((s, i) => s + i.price, 0);
   let html = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
   html += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
   html += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
@@ -926,6 +960,7 @@ function render() {
   });
   if (rentTotal) html += `<div class="stat rent"><div class="label">월 렌탈료 (총액에서 제외)</div><div class="value">월 ${won(rentTotal)}</div></div>`;
   CATS.forEach(c => { if (byCat[c]) html += `<div class="stat"><div class="label">${c}</div><div class="value">${won(byCat[c])}</div></div>`; });
+  html += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건 · ${won(paidSum)}</div></div>`;
   html += `<div class="stat"><div class="label">미결정 항목</div><div class="value" style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개 / 총 ${groups.size}개</div></div>`;
   $('summary').innerHTML = html;
 
@@ -941,14 +976,14 @@ function render() {
     selected.forEach(it => {
       if (it.name !== prev) { if (prev !== null) s += '</div>'; prev = it.name; s += `<div class="sel-grp"><div class="sel-name">${nameHTML(it)}</div>`; }
       s += `<div class="sel-c">
-        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}</div>
+        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}${paidTag(it)}</div>
         ${it.memo ? `<div class="cmemo" style="margin-left:0">${esc(it.memo)}</div>` : ''}
         <div class="c2"><div class="cextra">${contactCell(it.contact)}${linkCell(it.link)}</div><div class="cbtns">${editBtn(it)}${unselBtn(it)}</div></div></div>`;
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
-      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
+    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:6rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
+      <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th class="paidc">결제완료</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
       const first = it.name !== prev; prev = it.name;
@@ -956,6 +991,7 @@ function render() {
         <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
         <td class="nowrap">${payChip(it)}</td>
+        <td class="paidc">${paidTag(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo">${esc(it.memo)}</td>
@@ -985,6 +1021,7 @@ function render() {
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => startAdd(b.dataset.add));
   document.querySelectorAll('[data-multi]').forEach(cb => cb.onchange = () => toggleMulti(cb.dataset.multi, cb.checked));
   document.querySelectorAll('[data-rent]').forEach(cb => cb.onchange = () => toggleRental(cb.dataset.rent, cb.checked));
+  document.querySelectorAll('[data-paid]').forEach(cb => cb.onchange = () => togglePaid(cb.dataset.paid, cb.checked));
   document.querySelectorAll('[data-pri]').forEach(b => b.onclick = e => { e.stopPropagation(); setPri(b.dataset.pname, Number(b.dataset.pri)); });
   document.querySelectorAll('.multi-toggle, .pri-seg').forEach(l => l.addEventListener('pointerdown', () => noDrag = true));
   bindDrag();
@@ -1556,9 +1593,9 @@ tabSettle.addEventListener('pointercancel', endSettleDrag);
 //  내보내기 / 백업 (견적 + 살 것 메모 + 잔금 정리)
 // ===================================================================
 $('btnCsv').onclick = () => {
-  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','결제','할부(개월)','무이자','연락처','링크','비고','선택']];
+  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','결제','할부(개월)','무이자','연락처','링크','비고','선택','결제완료']];
   groupItems(items).forEach((list, name) => list.forEach((it, idx) =>
-    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.pay || '현금', it.pay === '카드' ? (Number(it.inst) || 0) : '', it.pay === '카드' && it.noint ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : ''])));
+    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.pay || '현금', it.pay === '카드' ? (Number(it.inst) || 0) : '', it.pay === '카드' && it.noint ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : '', it.paid ? 'O' : ''])));
   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   download('\uFEFF' + csv, '이사준비_견적비교.csv', 'text/csv;charset=utf-8');
 };
@@ -1598,6 +1635,11 @@ function download(content, filename, type) {
 let savedTab = 'quote';
 try { savedTab = localStorage.getItem('moving-tab') || 'quote'; } catch {}
 showTab(TABS.includes(savedTab) ? savedTab : 'quote');
+// 새로고침 직후 서버 응답 전까지, 마지막으로 저장된 화면을 먼저 보여준다 (서버 값이 오면 덮어씀)
+try {
+  const cached = JSON.parse(localStorage.getItem(ITEMS_CACHE) || 'null');
+  if (Array.isArray(cached) && cached.length && !items.length) items = migrate(cached);
+} catch {}
 render();
 renderShop();
 renderSettle();
