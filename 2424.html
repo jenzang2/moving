@@ -39,6 +39,13 @@
   .stat.plus .value { color: #27ae60; }
   .stat.minus .value { color: #e74c3c; }
   .stat.card .value { color: #8e44ad; }
+  .stat.paid .value { color: #1e8449; }
+  .stat.due .value { color: #c0392b; }
+  .paid-cb { display: inline-flex; align-items: center; gap: 4px; font-size: .82rem; color: #8a8f98; cursor: pointer; white-space: nowrap; background: #f0f1f3; border-radius: 10px; padding: 2px 8px; }
+  .paid-cb input { width: 15px; height: 15px; accent-color: #27ae60; cursor: pointer; }
+  .paid-cb.on { background: #e6f7ec; color: #1e8449; font-weight: bold; }
+  tr.paidrow > td { background: #f6fcf8; }
+  .paid-badge { display: inline-block; font-size: .76rem; padding: 1px 6px; border-radius: 8px; background: #e6f7ec; color: #1e8449; margin-left: 4px; }
   .pay-tag { display: inline-block; font-size: .74rem; padding: 1px 5px; border-radius: 8px; white-space: nowrap; vertical-align: middle; background: #edf1f5; color: #556; }
   .pay-tag.pay-현금 { background: #eaf6ee; color: #1e8449; }
   .pay-tag.pay-카드 { background: #f2ecf8; color: #7d3c98; }
@@ -495,7 +502,7 @@ function migrate(arr) {
     if (link === undefined) { link = ''; if (/^https?:\/\//.test(contact)) { link = contact; contact = ''; } }
     const p = Number(i.pri);
     return {
-      id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental,
+      id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental, paid: !!i.paid,
       pri: [1, 2, 3].includes(p) ? p : 0,
       cat: i.cat || '기타', name: i.name || '', vendor: i.vendor || '', price: Number(i.price) || 0,
       contact: formatPhone(contact), link: link || '', memo: i.memo || '',
@@ -570,6 +577,7 @@ function openDetail(id) {
     ['업체·제품', esc(it.vendor)],
     ['금액', (isRent(it) ? '월 ' : '') + won(it.price)],
     ['결제', esc(payLabel(it))],
+    ['결제완료', it.paid ? '완료' : '미결제'],
     ['연락처', it.contact ? esc(it.contact) : '-'],
     ['링크', it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.link)}</a>` : '-'],
     ['비고', it.memo ? esc(it.memo).replace(/\r?\n/g, '<br>') : '-']
@@ -689,6 +697,10 @@ function toggleSelect(id) {
 }
 function unselect(id) { const it = items.find(i => i.id === id); if (it) { it.selected = false; persist(); } }
 function toggleRental(id, on) { const it = items.find(i => i.id === id); if (it) { it.rental = on; persist(); } }
+function togglePaid(id, on) { const it = items.find(i => i.id === id); if (!it) return; it.paid = on; persist(); }
+function paidBox(it) {
+  return `<label class="paid-cb ${it.paid ? 'on' : ''}" title="결제 완료 표시"><input type="checkbox" data-paid="${it.id}" ${it.paid ? 'checked' : ''}>${it.paid ? '완료' : '미결제'}</label>`;
+}
 function setPri(name, p) {
   const list = items.filter(i => i.name === name); if (!list.length) return;
   const next = list[0].pri === p ? 0 : p;
@@ -762,7 +774,7 @@ function rowBtns(it, g) {
 }
 const EMPTY_ITEM = { vendor: '', price: 0, contact: '', link: '', memo: '', rental: false };
 
-const COLS = 9;
+const COLS = 10;
 function editRow(no, it, buy) {
   return `<tr class="editing" data-it="${it.id || 'new'}">
     <td class="star"></td>
@@ -770,6 +782,7 @@ function editRow(no, it, buy) {
     <td class="rentc">${buy ? `<input type="checkbox" class="rent-cb" id="eRental" ${it.rental ? 'checked' : ''} title="렌탈이면 체크">` : ''}</td>
     <td><input id="ePrice" value="${it.price ? it.price.toLocaleString('ko-KR') : ''}" placeholder="${buy ? '금액(렌탈은 월)' : '금액'}" style="text-align:right"></td>
     <td>${payEditor(it)}</td>
+    <td></td>
     <td><input id="eContact" value="${esc(it.contact)}" placeholder="연락처" inputmode="tel"></td>
     <td><input id="eLink" value="${esc(it.link)}" placeholder="링크"></td>
     <td><input id="eMemo" value="${esc(it.memo)}" placeholder="비고"></td>
@@ -781,21 +794,22 @@ function editRow(no, it, buy) {
 function tableHTML(vis) {
   let h = `<table class="qt"><colgroup>
       <col style="width:1.3rem"><col style="width:var(--vw)"><col style="width:3.5rem">
-      <col style="width:9.5rem"><col style="width:8rem"><col style="width:11rem"><col style="width:7.5rem"><col><col style="width:12.5rem">
+      <col style="width:9.5rem"><col style="width:8.6rem"><col style="width:6.5rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:12.5rem">
     </colgroup>
-    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
+    <thead><tr><th class="star" title="선택 표시"></th><th>업체·제품</th><th class="rentc">렌탈</th><th class="price">금액</th><th>결제</th><th>완료</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr></thead>`;
   vis.forEach(([name, list]) => {
     const g = groupInfo(list, name);
     h += `<tbody class="group" data-name="${esc(name)}">
       <tr class="ghead" draggable="true" title="드래그해서 순서 변경"><td colspan="${COLS}">${headHTML(name, list, g)}</td></tr>`;
     list.forEach((it, idx) => {
       if (it.id === editingId) { h += editRow(idx + 1, it, g.buy); return; }
-      h += `<tr class="${it.selected ? 'selected' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
+      h += `<tr class="${it.selected ? 'selected' : ''}${it.paid ? ' paidrow' : ''}" data-it="${it.id}" ondblclick="rowDetail(event, '${it.id}')">
         <td class="star">${it.selected ? '★' : ''}</td>
         <td class="vendor" title="${esc(it.vendor)}">${esc(it.vendor)}</td>
         <td class="rentc ${g.buy && it.rental ? 'on' : ''}">${g.buy ? rentBox(it) : ''}</td>
         <td class="price">${priceCell(it, g)}</td>
         <td class="nowrap">${payChip(it)}</td>
+        <td class="nowrap">${paidBox(it)}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo" title="${esc(it.memo)}">${esc(it.memo)}</td>
@@ -831,7 +845,7 @@ function itemCard(it, idx, g) {
       ${g.buy ? `<span class="crent">${rentChip(it)}</span>` : ''}
       <span class="cp">${priceCell(it, g)}</span>${payChip(it)}</div>
     ${it.memo ? `<div class="cmemo">${esc(it.memo)}</div>` : ''}
-    <div class="c2"><div class="cextra">${extra}</div><div class="cbtns">${rowBtns(it, g)}</div></div>
+    <div class="c2"><div class="cextra">${extra}${paidBox(it)}</div><div class="cbtns">${rowBtns(it, g)}</div></div>
   </div>`;
 }
 function cardsHTML(vis) {
@@ -913,12 +927,15 @@ function render() {
   const rentTotal = selected.filter(isRent).reduce((s, i) => s + i.price, 0);
   const byCat = {};
   oneTime.forEach(i => byCat[i.cat] = (byCat[i.cat] || 0) + i.price);
+  const paidSum = oneTime.filter(i => i.paid).reduce((s, i) => s + i.price, 0);
   const paySum = { '현금': 0, '카드': 0, '기타': 0 };
   oneTime.forEach(i => { const k = PAYS.includes(i.pay) ? i.pay : '현금'; paySum[k] += i.price; });
   const waitCount = [...groups.values()].filter(g => !g.some(i => i.selected)).length;
   let html = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
   html += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
   html += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
+  if (paidSum) html += `<div class="stat paid"><div class="label">결제 완료</div><div class="value">${won(paidSum)}</div></div>`;
+  if (paidSum) html += `<div class="stat due"><div class="label">남은 결제</div><div class="value">${won(total - paidSum)}</div></div>`;
   if (paySum['기타']) html += `<div class="stat"><div class="label">기타</div><div class="value">${won(paySum['기타'])}</div></div>`;
   [1, 2, 3].forEach(p => {
     const v = oneTime.filter(i => i.pri === p).reduce((s, i) => s + i.price, 0);
@@ -941,13 +958,13 @@ function render() {
     selected.forEach(it => {
       if (it.name !== prev) { if (prev !== null) s += '</div>'; prev = it.name; s += `<div class="sel-grp"><div class="sel-name">${nameHTML(it)}</div>`; }
       s += `<div class="sel-c">
-        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}</div>
+        <div class="c1"><span class="cv cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</span><span class="cp">${selPrice(it)}</span>${payChip(it)}${it.paid ? '<span class="paid-badge">완료</span>' : ''}</div>
         ${it.memo ? `<div class="cmemo" style="margin-left:0">${esc(it.memo)}</div>` : ''}
         <div class="c2"><div class="cextra">${contactCell(it.contact)}${linkCell(it.link)}</div><div class="cbtns">${editBtn(it)}${unselBtn(it)}</div></div></div>`;
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
+    let s = `<table class="sel-table"><colgroup><col style="width:15rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:11rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
       <tr><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
@@ -955,7 +972,7 @@ function render() {
       s += `<tr class="${first ? '' : 'sel-cont'}"><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? nameHTML(it) : ''}</td>
         <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
-        <td class="nowrap">${payChip(it)}</td>
+        <td class="nowrap">${payChip(it)}${it.paid ? '<span class="paid-badge">완료</span>' : ''}</td>
         <td class="nowrap">${contactCell(it.contact)}</td>
         <td class="nowrap">${linkCell(it.link)}</td>
         <td class="memo">${esc(it.memo)}</td>
@@ -985,6 +1002,7 @@ function render() {
   document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => startAdd(b.dataset.add));
   document.querySelectorAll('[data-multi]').forEach(cb => cb.onchange = () => toggleMulti(cb.dataset.multi, cb.checked));
   document.querySelectorAll('[data-rent]').forEach(cb => cb.onchange = () => toggleRental(cb.dataset.rent, cb.checked));
+  document.querySelectorAll('[data-paid]').forEach(cb => cb.onchange = () => togglePaid(cb.dataset.paid, cb.checked));
   document.querySelectorAll('[data-pri]').forEach(b => b.onclick = e => { e.stopPropagation(); setPri(b.dataset.pname, Number(b.dataset.pri)); });
   document.querySelectorAll('.multi-toggle, .pri-seg').forEach(l => l.addEventListener('pointerdown', () => noDrag = true));
   bindDrag();
@@ -1556,9 +1574,9 @@ tabSettle.addEventListener('pointercancel', endSettleDrag);
 //  내보내기 / 백업 (견적 + 살 것 메모 + 잔금 정리)
 // ===================================================================
 $('btnCsv').onclick = () => {
-  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','결제','할부(개월)','무이자','연락처','링크','비고','선택']];
+  const rows = [['구분','항목','우선순위','후보','업체·제품','금액','렌탈(월)','결제','할부(개월)','무이자','결제완료','연락처','링크','비고','선택']];
   groupItems(items).forEach((list, name) => list.forEach((it, idx) =>
-    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.pay || '현금', it.pay === '카드' ? (Number(it.inst) || 0) : '', it.pay === '카드' && it.noint ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : ''])));
+    rows.push([it.cat, name, PRI[it.pri] ? PRI[it.pri].short : '', idx + 1, it.vendor, it.price, isRent(it) ? 'O' : '', it.pay || '현금', it.pay === '카드' ? (Number(it.inst) || 0) : '', it.pay === '카드' && it.noint ? 'O' : '', it.paid ? 'O' : '', it.contact, it.link, it.memo, it.selected ? 'O' : ''])));
   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
   download('\uFEFF' + csv, '이사준비_견적비교.csv', 'text/csv;charset=utf-8');
 };
