@@ -49,6 +49,7 @@
   .paid-toggle input { width: 14px; height: 14px; accent-color: #27ae60; }
   td.paidc, th.paidc { text-align: center; white-space: nowrap; }
   .stat.paid .value { color: #27ae60; white-space: nowrap; }
+  .stat.paid .paid-amt { display: block; font-size: .8rem; color: #1e8449; margin-top: 2px; }
   .stat.paid.on { background: #eaf6ee; }
   .pwrap { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .pwrap .pay-tag { margin-left: 0; }
@@ -250,8 +251,7 @@
 
   @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 700px) {
-    .stat.paid { min-width: 11.5rem; }
-    .stat.paid .value { font-size: 1.1rem; }
+    .stat.paid { min-width: 10rem; }
     header { row-gap: 8px; }
     header h1 { flex: 1 0 100%; }
     main { padding: 12px; }
@@ -960,7 +960,7 @@ function render() {
   });
   if (rentTotal) html += `<div class="stat rent"><div class="label">월 렌탈료 (총액에서 제외)</div><div class="value">월 ${won(rentTotal)}</div></div>`;
   CATS.forEach(c => { if (byCat[c]) html += `<div class="stat"><div class="label">${c}</div><div class="value">${won(byCat[c])}</div></div>`; });
-  html += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건 · ${won(paidSum)}</div></div>`;
+  html += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건<span class="paid-amt">${won(paidSum)}</span></div></div>`;
   html += `<div class="stat"><div class="label">미결정 항목</div><div class="value" style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개 / 총 ${groups.size}개</div></div>`;
   $('summary').innerHTML = html;
 
