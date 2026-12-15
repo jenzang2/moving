@@ -4,11 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>이사 준비 견적 비교</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root { --base: 13px; --vw: 12rem; }
   html { font-size: var(--base); }
   * { box-sizing: border-box; }
-  body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 0; background: #f4f5f7; color: #222; font-size: 1rem; }
+  body { font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; margin: 0; background: #f4f5f7; color: #222; font-size: 1rem; }
   header { background: #2d3e50; color: #fff; padding: 10px 22px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 1.38rem; flex: 1; white-space: nowrap; }
   header .user { font-size: .92rem; opacity: .85; }
@@ -30,7 +31,9 @@
   .btn-open { background: #e8f0fe; color: #1a5fd0; }
   .btn-small { padding: 4px 8px; font-size: .85rem; }
   .actions { margin-top: 10px; display: flex; gap: 8px; }
-  .summary { display: flex; gap: 10px; flex-wrap: wrap; }
+  .summary { display: block; }
+  .sum-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sum-row + .sum-row { margin-top: 10px; }
   .stat { flex: 1; min-width: 10rem; background: #f8f9fb; border-radius: 8px; padding: 10px 12px; }
   .stat .label { font-size: .85rem; color: #777; }
   .stat .value { font-size: 1.38rem; font-weight: bold; margin-top: 4px; }
@@ -950,19 +953,22 @@ function render() {
   // 결제완료 현황 (선택한 후보 기준)
   const paidSel = selected.filter(i => i.paid);
   const paidSum = paidSel.filter(i => !isRent(i)).reduce((s, i) => s + i.price, 0);
-  let html = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
-  html += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
-  html += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
-  if (paySum['기타']) html += `<div class="stat"><div class="label">기타</div><div class="value">${won(paySum['기타'])}</div></div>`;
+  // 1줄: 돈의 합계 / 2줄: 우선순위와 구분
+  let row1 = `<div class="stat total"><div class="label">선택한 후보 총액</div><div class="value">${won(total)}</div></div>`;
+  row1 += `<div class="stat"><div class="label">현금</div><div class="value">${won(paySum['현금'])}</div></div>`;
+  row1 += `<div class="stat card"><div class="label">카드</div><div class="value">${won(paySum['카드'])}</div></div>`;
+  if (paySum['기타']) row1 += `<div class="stat"><div class="label">기타</div><div class="value">${won(paySum['기타'])}</div></div>`;
+  if (rentTotal) row1 += `<div class="stat rent"><div class="label">월 렌탈료 (총액에서 제외)</div><div class="value">월 ${won(rentTotal)}</div></div>`;
+  row1 += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건<span class="paid-amt">${won(paidSum)}</span></div></div>`;
+
+  let row2 = '';
   [1, 2, 3].forEach(p => {
     const v = oneTime.filter(i => i.pri === p).reduce((s, i) => s + i.price, 0);
-    if (v) html += `<div class="stat sp${p}"><div class="label">${PRI[p].short} ${PRI[p].label}</div><div class="value">${won(v)}</div></div>`;
+    if (v) row2 += `<div class="stat sp${p}"><div class="label">${PRI[p].short} ${PRI[p].label}</div><div class="value">${won(v)}</div></div>`;
   });
-  if (rentTotal) html += `<div class="stat rent"><div class="label">월 렌탈료 (총액에서 제외)</div><div class="value">월 ${won(rentTotal)}</div></div>`;
-  CATS.forEach(c => { if (byCat[c]) html += `<div class="stat"><div class="label">${c}</div><div class="value">${won(byCat[c])}</div></div>`; });
-  html += `<div class="stat paid${paidSel.length ? ' on' : ''}" title="선택한 후보 중 결제완료된 건수와 금액 (렌탈 월 금액은 금액에서 제외)"><div class="label">✓ 결제완료</div><div class="value">${paidSel.length}건<span class="paid-amt">${won(paidSum)}</span></div></div>`;
-  html += `<div class="stat"><div class="label">미결정 항목</div><div class="value" style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개 / 총 ${groups.size}개</div></div>`;
-  $('summary').innerHTML = html;
+  CATS.forEach(c => { if (byCat[c]) row2 += `<div class="stat"><div class="label">${c}</div><div class="value">${won(byCat[c])}</div></div>`; });
+  row2 += `<div class="stat"><div class="label">미결정 항목</div><div class="value" style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개 / 총 ${groups.size}개</div></div>`;
+  $('summary').innerHTML = `<div class="sum-row">${row1}</div><div class="sum-row">${row2}</div>`;
 
   const selCount = {};
   selected.forEach(i => selCount[i.name] = (selCount[i.name] || 0) + 1);
