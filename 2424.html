@@ -57,8 +57,10 @@
   .stat.paid.on { background: #eaf6ee; }
   /* ===== 요약: 총액 / 결제완료 / 분류 3상자 ===== */
   .sum-cards { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
-  .sum-box { flex: 1 1 14rem; min-width: 13rem; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
+  .sum-box { flex: 1 1 0; min-width: 12rem; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
   .sum-box.paidbox { background: #f4fbf7; border-color: #cfe9d9; }
+  .sum-box.duebox { background: #fff9f1; border-color: #f0ddc2; }
+  .sum-head .svalue.due-v { color: #c47c10; }
   .sum-head { padding: 9px 12px 7px; }
   .sum-head .slabel { font-size: .85rem; color: #777; }
   .sum-head .svalue { font-size: 1.34rem; font-weight: bold; margin-top: 2px; }
@@ -72,8 +74,7 @@
   .sum-split .svalue { font-size: 1.02rem; font-weight: bold; white-space: nowrap; }
   .sum-split .svalue.card-v { color: #8e44ad; }
   .sum-split .svalue.rent-v { color: #1a5fd0; font-size: .95rem; }
-  .sum-cols { display: flex; flex-wrap: wrap; flex: 2 1 22rem; min-width: 13rem; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
-  .sum-cols.many { flex: 1 1 100%; }
+  .sum-cols { display: flex; flex-wrap: wrap; flex: 1 1 100%; border: 1px solid #e2e6ea; border-radius: 10px; overflow: hidden; background: #f8f9fb; }
   .sum-col { flex: 1 1 5.4rem; min-width: 5.4rem; padding: 9px 10px; }
   .sum-col + .sum-col { border-left: 1px solid #e8ecef; }
   .sum-col .slabel { font-size: .82rem; color: #777; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1092,8 +1093,14 @@ function render() {
     <div class="sum-split">${splitCell('현금', paySum['현금'])}${splitCell('카드', paySum['카드'], 'card-v')}${paySum['기타'] ? splitCell('기타', paySum['기타']) : ''}${rentTotal ? splitCell('월 렌탈', rentTotal, 'rent-v') : ''}</div></div>`;
   const boxB = `<div class="sum-box paidbox"><div class="sum-head"><div class="slabel">결제완료 <span class="scnt">${paidSel.length}/${selected.length}</span></div><div class="svalue paid-v">${won(paidSum)}</div></div>
     <div class="sum-split">${splitCell('현금', paidPay['현금'])}${splitCell('카드', paidPay['카드'], 'card-v')}${paidPay['기타'] ? splitCell('기타', paidPay['기타']) : ''}</div></div>`;
-  const boxC = `<div class="sum-cols${cols.length > 4 ? ' many' : ''}">${cols.map(c => `<div class="sum-col ${c.cls}"><div class="slabel">${c.label} <span class="scnt">${c.sel}/${c.all}</span></div><div class="svalue">${won(c.amt)}</div></div>`).join('')}</div>`;
-  $('summary').innerHTML = `<div class="sum-cards">${boxA}${boxB}${boxC}</div>
+  const rentPaid = paidSel.filter(isRent).reduce((s, i) => s + i.price, 0);
+  const duePay = { '현금': paySum['현금'] - paidPay['현금'], '카드': paySum['카드'] - paidPay['카드'], '기타': paySum['기타'] - paidPay['기타'] };
+  const dueRent = rentTotal - rentPaid;
+  const dueTotal = Math.max(0, total - paidSum);
+  const boxC = `<div class="sum-box duebox" title="선택한 후보 중 아직 결제하지 않은 금액 (총액 − 결제완료)"><div class="sum-head"><div class="slabel">결제예정 <span class="scnt">${selected.length - paidSel.length}/${selected.length}</span></div><div class="svalue due-v">${won(dueTotal)}</div></div>
+    <div class="sum-split">${splitCell('현금', duePay['현금'])}${splitCell('카드', duePay['카드'], 'card-v')}${duePay['기타'] ? splitCell('기타', duePay['기타']) : ''}${dueRent ? splitCell('월 렌탈', dueRent, 'rent-v') : ''}</div></div>`;
+  const boxD = `<div class="sum-cols">${cols.map(c => `<div class="sum-col ${c.cls}"><div class="slabel">${c.label} <span class="scnt">${c.sel}/${c.all}</span></div><div class="svalue">${won(c.amt)}</div></div>`).join('')}</div>`;
+  $('summary').innerHTML = `<div class="sum-cards">${boxA}${boxB}${boxC}${boxD}</div>
     <div class="sum-note">미결정 항목 <b style="color:${waitCount ? '#e74c3c' : '#27ae60'}">${waitCount}개</b> / 총 ${groups.size}개</div>`;
 
   const selCount = {};
