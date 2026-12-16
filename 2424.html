@@ -108,6 +108,13 @@
   .stat.sp2 { background: #fff5e6; } .stat.sp2 .value { color: #d68910; }
   .stat.sp3 { background: #f1f3f4; } .stat.sp3 .value { color: #7f8c8d; }
   .sel-title { font-size: .92rem; color: #777; margin: 14px 0 6px; }
+  .sel-hint { font-size: .82rem; color: #aab; margin-left: 6px; }
+  td.sdrag, th.sdrag { width: 1.7rem; padding: 0 2px; text-align: center; }
+  .sel-drag { color: #9aa1a9; font-size: 1rem; cursor: grab; user-select: none; }
+  .sel-drag:active { cursor: grabbing; }
+  .sel-table tr.dragging td { opacity: .4; }
+  .sel-table tr.drop-before td { box-shadow: inset 0 3px 0 #2d7ff9; }
+  .sel-table tr.drop-after td { box-shadow: inset 0 -3px 0 #2d7ff9; }
   .sel-empty { font-size: .92rem; color: #aaa; padding: 10px 0; }
   .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
   .toolbar select, .toolbar input { width: auto; }
@@ -296,6 +303,7 @@
   .tax-in .sub-in { margin-left: 1.6rem; }
 
   @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 1080px) { .sel-hint { display: none; } }
   @media (max-width: 700px) {
     .stat.paid { min-width: 10rem; }
     .sum-box, .sum-cols { flex: 1 1 100%; }
@@ -367,7 +375,7 @@
 
     <div class="card">
       <div class="summary" id="summary"></div>
-      <div class="sel-title">선택한 후보 (우선순위 순)</div>
+      <div class="sel-title">선택한 후보 <span class="sel-hint">⠿ 끌어서 순서 바꾸기</span></div>
       <div id="selectedList"></div>
     </div>
 
@@ -556,6 +564,7 @@ function migrate(arr) {
     const p = Number(i.pri);
     return {
       id: String(i.id || Date.now() + '' + Math.random()), selected: !!i.selected, multi: !!i.multi, rental: !!i.rental, paid: !!i.paid,
+      selIdx: Math.max(0, Number(i.selIdx) || 0),
       pri: [1, 2, 3].includes(p) ? p : 0,
       cat: i.cat || '기타', name: i.name || '', vendor: i.vendor || '', price: Number(i.price) || 0,
       contact: formatPhone(contact), link: link || '', memo: i.memo || '',
@@ -934,6 +943,54 @@ function cardsHTML(vis) {
   }).join('');
 }
 
+let selDragId = null;
+function moveSelected(fromId, toId, after) {
+  const sel = orderedSelected();
+  const from = sel.findIndex(i => i.id === fromId);
+  if (from < 0) return;
+  const [moved] = sel.splice(from, 1);
+  let to = sel.findIndex(i => i.id === toId);
+  if (to < 0) return;
+  if (after) to += 1;
+  sel.splice(to, 0, moved);
+  sel.forEach((it, i) => it.selIdx = i + 1);
+  persist();
+}
+function bindSelDrag() {
+  const tbl = document.querySelector('#selectedList .sel-table');
+  if (!tbl) return;
+  const clearMarks = () => tbl.querySelectorAll('tr').forEach(r => r.classList.remove('dragging', 'drop-before', 'drop-after'));
+  tbl.querySelectorAll('.sel-drag').forEach(h => {
+    h.addEventListener('dragstart', e => {
+      const tr = h.closest('tr');
+      selDragId = tr.dataset.selid;
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', selDragId); } catch {}
+      setTimeout(() => tr.classList.add('dragging'), 0);
+    });
+    h.addEventListener('dragend', () => { selDragId = null; clearMarks(); });
+  });
+  tbl.querySelectorAll('tr[data-selid]').forEach(tr => {
+    tr.addEventListener('dragover', e => {
+      if (!selDragId || tr.dataset.selid === selDragId) return;
+      e.preventDefault();
+      const r = tr.getBoundingClientRect();
+      clearMarks();
+      tr.classList.add((e.clientY - r.top) > r.height / 2 ? 'drop-after' : 'drop-before');
+    });
+    tr.addEventListener('dragleave', () => tr.classList.remove('drop-before', 'drop-after'));
+    tr.addEventListener('drop', e => {
+      e.preventDefault();
+      const after = tr.classList.contains('drop-after');
+      const from = selDragId;
+      clearMarks();
+      selDragId = null;
+      if (!from || tr.dataset.selid === from) return;
+      moveSelected(from, tr.dataset.selid, after);
+    });
+  });
+}
+
 function moveGroup(from, to, after) {
   if (from === to) return;
   const moving = items.filter(i => i.name === from);
@@ -980,23 +1037,29 @@ function bindDrag() {
   });
 }
 
+// 선택한 후보 정렬: 직접 끌어 바꾼 순서 → 우선순위 → 구분 → 항목 순서 → 후보 번호
+function orderedSelected() {
+  const groups = groupItems(items);
+  const groupOrder = new Map([...groups.keys()].map((n, i) => [n, i]));
+  const posInGroup = new Map();
+  groups.forEach(list => list.forEach((it, i) => posInGroup.set(it.id, i)));
+  const priRank = p => p || 9;
+  const ord = i => (i.selIdx > 0 ? i.selIdx : 1e6);
+  return items.filter(i => i.selected).sort((a, b) =>
+    (ord(a) - ord(b)) ||
+    (priRank(a.pri) - priRank(b.pri)) ||
+    (CATS.indexOf(a.cat) - CATS.indexOf(b.cat)) ||
+    (groupOrder.get(a.name) - groupOrder.get(b.name)) ||
+    (posInGroup.get(a.id) - posInGroup.get(b.id)));
+}
+
 function render() {
   pendingRemote = false;
   $('nameList').innerHTML = [...new Set(items.map(i => i.name))].map(n => `<option value="${esc(n)}">`).join('');
   syncRentOpt();
 
   const groups = groupItems(items);
-  const groupOrder = new Map([...groups.keys()].map((n, i) => [n, i]));
-  const posInGroup = new Map();
-  groups.forEach(list => list.forEach((it, i) => posInGroup.set(it.id, i)));
-
-  // 선택한 후보: 우선순위 → 구분 → 항목 순서 → 후보 번호
-  const priRank = p => p || 9;
-  const selected = items.filter(i => i.selected).sort((a, b) =>
-    (priRank(a.pri) - priRank(b.pri)) ||
-    (CATS.indexOf(a.cat) - CATS.indexOf(b.cat)) ||
-    (groupOrder.get(a.name) - groupOrder.get(b.name)) ||
-    (posInGroup.get(a.id) - posInGroup.get(b.id)));
+  const selected = orderedSelected();
   const oneTime = selected.filter(i => !isRent(i));
   const total = oneTime.reduce((s, i) => s + i.price, 0);
   const rentTotal = selected.filter(isRent).reduce((s, i) => s + i.price, 0);
@@ -1051,12 +1114,12 @@ function render() {
     });
     $('selectedList').innerHTML = s + '</div>';
   } else {
-    let s = `<table class="sel-table"><colgroup><col style="width:1.9rem"><col style="width:9.5rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
-      <tr><th class="pflagc"></th><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
+    let s = `<table class="sel-table"><colgroup><col style="width:1.7rem"><col style="width:1.9rem"><col style="width:9.5rem"><col style="width:var(--vw)"><col style="width:9.5rem"><col style="width:8rem"><col style="width:10.5rem"><col style="width:7rem"><col><col style="width:10.5rem"></colgroup>
+      <tr><th class="sdrag"></th><th class="pflagc"></th><th>항목</th><th>업체·제품</th><th class="price">금액</th><th>결제</th><th>연락처</th><th>링크</th><th>비고</th><th></th></tr>`;
     let prev = null;
     selected.forEach(it => {
       const first = it.name !== prev; prev = it.name;
-      s += `<tr class="${first ? '' : 'sel-cont'}${it.paid ? ' ispaid' : ''}"><td class="pflagc">${paidFlag(it, false)}</td><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? esc(it.name) + (selCount[it.name] > 1 ? `<span class="sel-count">${selCount[it.name]}개</span>` : '') : ''}</td>
+      s += `<tr class="${first ? '' : 'sel-cont'}${it.paid ? ' ispaid' : ''}" data-selid="${it.id}"><td class="sdrag"><span class="sel-drag" draggable="true" title="끌어서 순서 바꾸기">⠿</span></td><td class="pflagc">${paidFlag(it, false)}</td><td class="cur" title="눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${first ? esc(it.name) + (selCount[it.name] > 1 ? `<span class="sel-count">${selCount[it.name]}개</span>` : '') : ''}</td>
         <td class="vendor cur" title="${esc(it.vendor)} · 눌러서 목록에서 보기" onclick="scrollToItem('${it.id}')">${esc(it.vendor)}</td>
         <td class="price">${selPrice(it)}</td>
         <td class="nowrap">${payChip(it)}</td>
@@ -1066,6 +1129,7 @@ function render() {
         <td class="btns">${editBtn(it)}${unselBtn(it)}</td></tr>`;
     });
     $('selectedList').innerHTML = s + '</table>';
+    bindSelDrag();
   }
 
   const fc = $('filterCat').value, fs = $('filterStatus').value, fp = $('filterPri').value, q = $('search').value.trim().toLowerCase();
